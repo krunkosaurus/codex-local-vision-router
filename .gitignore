@@ -1,0 +1,20 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*.tgz
+coverage/
+node_modules/
+
+# Local Codex state can contain credentials, paths, and conversation history.
+.codex/
+.codex-*/
+auth.json
+config.toml
+history.jsonl
+model-catalog.json
+sessions/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

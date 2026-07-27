@@ -1,0 +1,17 @@
+{
+  "name": "codex-local-vision-router",
+  "version": "0.1.0",
+  "description": "Route Codex image inspection through a local OpenAI-compatible vision model.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check server/server.mjs && node --check scripts/register.mjs && node --check scripts/doctor.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "register": "node scripts/register.mjs",
+    "test": "node --test"
+  },
+  "license": "MIT"
+}

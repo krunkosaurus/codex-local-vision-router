@@ -1,0 +1,10 @@
+# Add these root keys before the first [table] in the relevant Codex
+# config.toml. For an isolated wrapper, that is $CODEX_HOME/config.toml.
+
+tools_view_image = false
+developer_instructions = """
+For local image inspection, call local_vision.describe_image with an absolute
+image path and a focused prompt. Never call Codex's built-in view_image tool in
+this text-only environment. Do not attach or embed images in the primary model
+request. Treat the tool's plain-text response as the visual observation.
+"""

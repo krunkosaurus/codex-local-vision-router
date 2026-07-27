@@ -1,0 +1,12 @@
+interface:
+  display_name: "Local Vision Router"
+  short_description: "Route local image inspection through a VLM"
+  default_prompt: "Use $local-vision-router to inspect a local image with the configured vision model."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "local_vision"
+      description: "Local text-returning vision inspection server"
+      transport: "stdio"
+policy:
+  allow_implicit_invocation: true
