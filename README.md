@@ -1,5 +1,10 @@
 # Codex Local Vision Router
 
+![Codex using DeepSeek V4 through DwarfStar while Qwen3.5 describes an image through the Local Vision Router](docs/assets/codex-ds4-qwen35-vision-demo.png)
+
+*DeepSeek V4 runs the Codex session through DwarfStar while Qwen3.5 in LM
+Studio handles image inspection through the local MCP tool.*
+
 Use one model as the main Codex agent and a separate local vision-language
 model for image inspection.
 
@@ -40,8 +45,9 @@ primary Codex model
   `LOCAL_VISION_ALLOW_REMOTE=1` is explicitly set.
 - Image bytes, base64 payloads, prompts, and API responses are not logged.
 - The returned tool result does not include the local image path.
-- No credentials, user paths, model files, or images are included in this
-  repository.
+- No credentials, local configuration, model files, source images, or session
+  data are included. The documentation contains only the intentionally
+  published demonstration screenshot above.
 
 A configured remote endpoint can receive image contents. Read
 [SECURITY.md](SECURITY.md) before enabling one.
