@@ -175,6 +175,15 @@ function safeApiError(payload, status) {
   return String(raw).replace(/\s+/g, " ").slice(0, 500);
 }
 
+// Cleared after the first successful unconstrained fallback so later calls
+// skip the doomed structured attempt.
+let structuredOutputSupported = true;
+
+function isStructuredOutputParseFailure(payload) {
+  const message = payload?.error?.message ?? payload?.message;
+  return typeof message === "string" && message.includes("Failed to parse");
+}
+
 async function inspectImage(imagePath, prompt) {
   if (!path.isAbsolute(imagePath)) {
     throw new Error("image_path must be an absolute local path");
@@ -209,67 +218,92 @@ async function inspectImage(imagePath, prompt) {
     headers.authorization = `Bearer ${API_KEY}`;
   }
 
-  const response = await fetch(chatCompletionsUrl(), {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a precise visual inspector. Answer only with requested visual findings. Distinguish visible evidence from uncertainty. Transcribe visible text exactly when asked. Be concise unless exhaustive detail is explicitly requested.",
-        },
-        {
-          role: "user",
-          content: [
-            {
-              type: "text",
-              text:
-                prompt ??
-                "Describe the image accurately, including the main subject, composition, visible text, and uncertainty.",
-            },
-            {
-              type: "image_url",
-              image_url: { url: dataUrl },
-            },
-          ],
-        },
-      ],
-      temperature: 0,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      stream: false,
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "vision_answer",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              answer: {
-                type: "string",
-                minLength: 1,
-                maxLength: MAX_ANSWER_CHARS,
-              },
-            },
-            required: ["answer"],
-            additionalProperties: false,
+  const baseRequest = {
+    model: MODEL,
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are a precise visual inspector. Answer only with requested visual findings. Distinguish visible evidence from uncertainty. Transcribe visible text exactly when asked. Be concise unless exhaustive detail is explicitly requested.",
+      },
+      {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text:
+              prompt ??
+              "Describe the image accurately, including the main subject, composition, visible text, and uncertainty.",
           },
+          {
+            type: "image_url",
+            image_url: { url: dataUrl },
+          },
+        ],
+      },
+    ],
+    temperature: 0,
+    max_tokens: MAX_OUTPUT_TOKENS,
+    stream: false,
+  };
+  const structuredRequest = {
+    ...baseRequest,
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "vision_answer",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: {
+            answer: {
+              type: "string",
+              minLength: 1,
+              maxLength: MAX_ANSWER_CHARS,
+            },
+          },
+          required: ["answer"],
+          additionalProperties: false,
         },
       },
-    }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
+    },
+  };
 
-  const rawBody = await response.text();
-  let payload;
-  try {
-    payload = JSON.parse(rawBody);
-  } catch {
-    throw new Error(
-      `vision endpoint returned HTTP ${response.status} with a non-JSON body`,
-    );
+  async function postVision(requestBody) {
+    const response = await fetch(chatCompletionsUrl(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const rawBody = await response.text();
+    let payload;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      throw new Error(
+        `vision endpoint returned HTTP ${response.status} with a non-JSON body`,
+      );
+    }
+    return { response, payload };
+  }
+
+  let { response, payload } = structuredOutputSupported
+    ? await postVision(structuredRequest)
+    : await postVision(baseRequest);
+
+  if (
+    structuredOutputSupported &&
+    !response.ok &&
+    isStructuredOutputParseFailure(payload)
+  ) {
+    // Some llama.cpp builds 500 with "Failed to parse input" when a
+    // json_schema response_format collides with the model's reasoning
+    // parser. Retry unconstrained; extractAnswer handles plain text.
+    ({ response, payload } = await postVision(baseRequest));
+    if (response.ok) {
+      structuredOutputSupported = false;
+    }
   }
 
   if (!response.ok) {
